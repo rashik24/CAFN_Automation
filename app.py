@@ -115,12 +115,12 @@ if up is None:
 
 raw = pd.read_csv(up) if up.name.lower().endswith("csv") else pd.read_excel(up)
 st.dataframe(raw.head(20), use_container_width=True)
-cols = list(raw.columns
+cols = list(raw.columns)
 def _auto(keywords):
     for i, c in enumerate(cols):
         name = str(c).strip().lower()
         if any(k in name for k in keywords):
-            return i + 1          # +1 because "(none)" is prepended to the options
+            return i + 1      
     return 0
 _d = lambda n: cols.index(n) if n in cols else 0
 
