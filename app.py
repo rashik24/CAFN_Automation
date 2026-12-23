@@ -142,19 +142,29 @@ country  = st.text_input("Country code", value="US")
 with st.expander("Paste hours for agencies without a website (optional)"):
     blob = st.text_area("One per line:  <agency id> | <hours text>",
                         help="e.g.  1024 | Monday 12 PM to 2 PM")
+with st.expander("Paste hours (optional)"):
+    blob = st.text_area(
+        "One per line:  <agency id> | <hours text>   —  OR a single line with no | to apply to ALL agencies",
+        help="e.g.  Open Monday 9 AM to 3 PM")
 paste_hours = {}
+paste_default = ""
 for line in (blob or "").splitlines():
+    line = line.strip()
+    if not line:
+        continue
     if "|" in line:
         k, v = line.split("|", 1); paste_hours[k.strip()] = v.strip()
+    else:
+        paste_default = line
 
-if st.button("Run pipeline", type="primary", use_container_width=True):
+if st.button("Run pipeline", type="primary"):
     if not MAPBOX_TOKEN:  st.error("Set MAPBOX_API_KEY in secrets."); st.stop()
     if not HOURS_API_KEY: st.error("Set LORA_API_KEY in secrets."); st.stop()
 
     cache = load_cache(CACHE_PATH)
-    agencies, hourly = [], []
+    agencies, hourly, debug = [], [], []
     n_geo = n_sgeo = n_hr = n_shr = 0
-    pb, msg = st.progress(0), st.empty()
+    pb = st.progress(0)
     total = max(len(raw), 1)
 
     for i, (_, row) in enumerate(raw.iterrows(), 1):
@@ -174,11 +184,13 @@ if st.button("Run pipeline", type="primary", use_container_width=True):
             e.update(addr_hash=ah, lat=lat, lon=lon, matched=g["Matched Address"]); n_geo += 1
 
         src = ""
-        if url_col and _clean(row.get(url_col)):
+        if hours_col:
+            src = _clean(row.get(hours_col))
+        if not src and url_col and _clean(row.get(url_col)):
             try: src = fetch_page_text(row[url_col])
             except Exception: src = ""
         if not src:
-            src = _clean(paste_hours.get(ano, ""))
+            src = _clean(paste_hours.get(ano, "")) or _clean(paste_default)
 
         sh = _hash(src)
         if src and e.get("hours_src_hash") == sh and "hours" in e:
@@ -187,33 +199,31 @@ if st.button("Run pipeline", type="primary", use_container_width=True):
             try:
                 pred = parse_hours_text(src, HOURS_API_URL, HOURS_API_KEY)
             except Exception as ex:
-                pred = e.get("hours", []); msg.write(f"Hours failed for {ano}: {ex}")
+                pred = e.get("hours", []); debug.append(f"{ano}: API ERROR {ex}")
             e.update(hours_src_hash=sh, hours=pred); n_hr += 1
         else:
             pred = e.get("hours", [])
 
+        debug.append(f"{ano}: src_len={len(src)}  parsed_records={len(pred)}")
         cache[ano] = e
         hourly.extend(to_fbcenc_rows(name, city, addr, lat, lon, pred))
-        rec = dict(row)
-        rec.update({"agency no.": ano, "agency name": name, "latitude": lat, "longitude": lon})
+        rec = dict(row); rec.update({"agency no.": ano, "agency name": name, "latitude": lat, "longitude": lon})
         agencies.append(rec)
         pb.progress(i / total)
 
-    save_cache(cache, CACHE_PATH)
-    pb.empty(); msg.empty()
+    save_cache(cache, CACHE_PATH); pb.empty()
     agencies_df = pd.DataFrame(agencies)
-    fbcenc_df = pd.DataFrame(hourly, columns=["Agency", "city", "address", "Week", "Day",
-                                              "Hour", "window", "Name", "Latitude", "Longitude"])
+    fbcenc_df = pd.DataFrame(hourly, columns=["Agency","city","address","Week","Day",
+                                              "Hour","window","Name","Latitude","Longitude"])
     st.session_state["agencies_df"] = agencies_df
     st.session_state["fbcenc_df"] = fbcenc_df
-    st.success(f"Geocoded {n_geo} (skipped {n_sgeo}) · hours parsed {n_hr} (skipped {n_shr}) · "
-               f"{len(fbcenc_df):,} hourly rows from "
-               f"{fbcenc_df['Agency'].nunique() if not fbcenc_df.empty else 0} agencies.")
+    st.success(f"Geocoded {n_geo} (skipped {n_sgeo}) · hours parsed {n_hr} (skipped {n_shr}) · {len(fbcenc_df):,} rows.")
+    with st.expander("Debug — per agency"):
+        st.write(debug)
 
 if "fbcenc_df" in st.session_state:
     ag, fb = st.session_state["agencies_df"], st.session_state["fbcenc_df"]
-    st.subheader("cafn_hourly preview")
-    st.dataframe(fb.head(50), use_container_width=True)
+    st.dataframe(fb.head(50))
     st.download_button("Download fbcenc_hourly.csv", fb.to_csv(index=False).encode("utf-8-sig"),
                        "fbcenc_hourly.csv", "text/csv", type="primary")
     st.download_button("Download geocoded_agencies.csv", ag.to_csv(index=False).encode("utf-8-sig"),
