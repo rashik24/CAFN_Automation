@@ -128,15 +128,15 @@ c1, c2, c3 = st.columns(3)
 id_col   = c1.selectbox("Agency ID column", cols, index=_d("Agency No."))
 name_col = c2.selectbox("Agency name column", cols, index=_d("Site Name"))
 addr_col = c3.selectbox("Address column", cols, index=_d("Address"))
-hours_col = c5.selectbox("Hours-text column (if your file already has hours)", ["(none)"] + cols,
+
+c4, c5, c6 = st.columns(3)
+city_col  = c4.selectbox("City column (optional)", ["(none)"] + cols,
+                         index=_auto(["city", "town"]))
+hours_col = c5.selectbox("Hours-text column", ["(none)"] + cols,
                          index=_auto(["hour", "schedule", "open"]))
-c4, c5 = st.columns(2)
-city_col = c4.selectbox("City column (optional)", ["(none)"] + cols,
-                        index=(cols.index("city") + 1) if "city" in cols else 0)
-url_col  = c5.selectbox("Website column for hours (optional)", ["(none)"] + cols,
-                        index=(cols.index("Website") + 1) if "Website" in cols else 0)
-city_col = None if city_col == "(none)" else city_col
-url_col  = None if url_col == "(none)" else url_col
+url_col   = c6.selectbox("Website column (scrape only if no hours text)", ["(none)"] + cols,
+                         index=_auto(["website", "url", "web"]))
+
 country  = st.text_input("Country code", value="US")
 
 with st.expander("Paste hours for agencies without a website (optional)"):
