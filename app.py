@@ -115,13 +115,21 @@ if up is None:
 
 raw = pd.read_csv(up) if up.name.lower().endswith("csv") else pd.read_excel(up)
 st.dataframe(raw.head(20), use_container_width=True)
-cols = list(raw.columns)
+cols = list(raw.columns
+def _auto(keywords):
+    for i, c in enumerate(cols):
+        name = str(c).strip().lower()
+        if any(k in name for k in keywords):
+            return i + 1          # +1 because "(none)" is prepended to the options
+    return 0
 _d = lambda n: cols.index(n) if n in cols else 0
 
 c1, c2, c3 = st.columns(3)
 id_col   = c1.selectbox("Agency ID column", cols, index=_d("Agency No."))
 name_col = c2.selectbox("Agency name column", cols, index=_d("Site Name"))
 addr_col = c3.selectbox("Address column", cols, index=_d("Address"))
+hours_col = c5.selectbox("Hours-text column (if your file already has hours)", ["(none)"] + cols,
+                         index=_auto(["hour", "schedule", "open"]))
 c4, c5 = st.columns(2)
 city_col = c4.selectbox("City column (optional)", ["(none)"] + cols,
                         index=(cols.index("city") + 1) if "city" in cols else 0)
