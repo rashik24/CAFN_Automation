@@ -212,7 +212,7 @@ if st.button("Run pipeline", type="primary", use_container_width=True):
 
 if "fbcenc_df" in st.session_state:
     ag, fb = st.session_state["agencies_df"], st.session_state["fbcenc_df"]
-    st.subheader("fbcenc_hourly preview")
+    st.subheader("cafn_hourly preview")
     st.dataframe(fb.head(50), use_container_width=True)
     st.download_button("Download fbcenc_hourly.csv", fb.to_csv(index=False).encode("utf-8-sig"),
                        "fbcenc_hourly.csv", "text/csv", type="primary")
